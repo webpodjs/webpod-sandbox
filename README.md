@@ -2,8 +2,8 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webpodjs/webpod-sandbox)
 
-*.webpodsandbox.top, the preview origins of [webpod](https://github.com/webpodjs/webpod) apps: a Cloudflare Worker
-with static assets. Paths in this document that are not in this repository (`docs/`, `packages/`, `scripts/`) are
+The site of `*.webpodsandbox.top`, for [webpod](https://github.com/webpodjs/webpod) (a Cloudflare Worker with static
+assets). Paths in this document that are not in this repository (`docs/`, `packages/`, `scripts/`) are
 webpod's.
 
 Preview origins for webpod apps, one per preview: an app that sets
@@ -143,7 +143,7 @@ for v in $(grep -v '^#' versions); do # each version's SDK at /sdks/<version>/ o
   mkdir -p /tmp/roots/sdks/$v && npm pack -s --pack-destination /tmp @webpodjs/sdk@$v > /dev/null
   tar -xzf /tmp/webpodjs-sdk-$v.tgz -C /tmp/roots/sdks/$v --strip-components=2 package/dist
 done
-cp -r <the dist given to deploy.sh> /tmp/roots/sdks/0.3.0-dev.5
+cp -r <the dist given to build.sh> /tmp/roots/sdks/0.3.0-dev.5
 cd <webpod>/packages/e2e && WEBPOD_E2E_SANDBOX='http://{id}.localhost:8787' WEBPOD_E2E_ROOTS=/tmp/roots \
   WEBPOD_E2E_SDKS=$(grep -v '^#' <webpod-sandbox>/versions | tr '\n' ,)0.3.0-dev.5 \
   npx playwright test tests/preview-sandbox.spec.ts
