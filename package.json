@@ -1,0 +1,28 @@
+{
+  "name": "webpod-sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "description": "*.webpodsandbox.top: preview origins for webpod apps, one per preview (Cloudflare Worker static assets)",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webpodjs/webpod-sandbox.git"
+  },
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "sh build.sh",
+    "deploy": "sh deploy.sh",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DOMAIN": {
+        "description": "The domain whose one-label names are the previews (`<id>.DOMAIN`): add a route `*.DOMAIN/*` and a proxied wildcard DNS record `*` to the Worker after the deploy."
+      }
+    }
+  }
+}

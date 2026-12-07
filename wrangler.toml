@@ -1,0 +1,30 @@
+# *.webpodsandbox.top: preview origins for webpod apps (README.md). The files are static assets,
+# per SDK version (build.sh); the Worker only answers what they do not have.
+# The top level deploys to any account (workers.dev, the Deploy to Cloudflare button); env.production is
+# webpodsandbox.top's: npm run deploy -- --env production.
+name = "webpodsandbox-top"
+main = "src/worker.js"
+compatibility_date = "2026-08-01"
+
+# Answered before the Worker runs (and not counted as Worker requests), with the headers in
+# _headers. A path that is not a file falls through to the Worker.
+[assets]
+directory = "dist/public"
+# The SDK asks for preview-relay.html by that name: serve it there, not redirected to an
+# extensionless URL (the default auto-trailing-slash).
+html_handling = "none"
+
+[vars]
+# The domain whose one-label names are the previews: a wildcard route and a proxied wildcard DNS record
+# on it (README.md, "Set up").
+DOMAIN = "webpodsandbox.top"
+
+[env.production]
+name = "webpodsandbox-top"
+workers_dev = false
+# Every preview has a name of its own: a wildcard route (with a proxied wildcard DNS record,
+# README.md; Universal SSL covers *.webpodsandbox.top).
+routes = [{ pattern = "*.webpodsandbox.top/*", zone_name = "webpodsandbox.top" }]
+
+[env.production.vars]
+DOMAIN = "webpodsandbox.top"

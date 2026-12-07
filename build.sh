@@ -1,0 +1,56 @@
+#!/bin/sh
+# Builds dist/public, the static assets of *.webpodsandbox.top: for every SDK version in versions,
+# v<version>/ with preview-relay.html, preview-relay.js and preview-serviceworker.js (from that
+# version's @webpodjs/sdk on npm) and webpod-preview.json; and _headers (headers.mjs). With <version>,
+# also that version: from <@webpodjs/sdk dist> when given (an SDK not on npm yet: a release candidate's,
+# or one built from webpodjs/webpod's packages/sdk), from npm otherwise. deploy.sh adds it to versions once
+# it is deployed (dist/new-version).
+# Usage: build.sh [<version> [<@webpodjs/sdk dist>]]   (npm run build: the versions listed)
+#   <@webpodjs/sdk dist>: webpod's packages/sdk/dist (npm run build, after scripts/release/version.mjs for a
+#   release), or package/dist of a release's webpodjs-sdk-<version>.tgz.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+new=${1:-}
+new=${new#v}
+dist=${2:-}
+out=$here/dist/public
+rm -rf "$here/dist"
+mkdir -p "$out"
+is_version() { echo "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; }
+put() { # put <version> <directory with the SDK's files>
+  mkdir -p "$out/v$1"
+  for f in preview-relay.html preview-relay.js preview-serviceworker.js; do
+    [ -f "$2/$f" ] || { echo "no $f in $2 (version $1)" >&2; exit 1; }
+    cp "$2/$f" "$out/v$1/$f"
+  done
+  # Any app may embed these origins: their names are random per preview, and browsers partition
+  # their service workers by the embedding site.
+  printf '{ "hosts": ["*"] }\n' > "$out/v$1/webpod-preview.json"
+}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+from_npm() { # from_npm <version>: the directory of that @webpodjs/sdk's dist
+  mkdir "$tmp/$1"
+  (cd "$tmp/$1" && npm pack --silent "@webpodjs/sdk@$1" > /dev/null && tar -xzf "webpodjs-sdk-$1.tgz")
+  echo "$tmp/$1/package/dist"
+}
+for v in $(grep -v '^#' "$here/versions"); do
+  is_version "$v" || { echo "versions: not a version: $v" >&2; exit 1; }
+  [ "$v" = "$new" ] && continue
+  put "$v" "$(from_npm "$v")"
+done
+if [ -n "$new" ]; then
+  is_version "$new" || { echo "not a version: $new" >&2; exit 1; }
+  if [ -n "$dist" ]; then
+    # The SDK's VERSION must be this version: its default relay URL names the directory.
+    # (dist/version.js; before 0.1.4 dist/index.js)
+    grep -qs "VERSION = \"$new\"" "$dist/version.js" "$dist/index.js" || echo "warning: $dist/version.js is not VERSION $new" >&2
+  else
+    dist=$(from_npm "$new")
+  fi
+  put "$new" "$dist"
+  echo "$new" > "$here/dist/new-version"
+fi
+# _headers, with the rules of the versions from 0.3.0 on (headers.mjs)
+node "$here/headers.mjs" $(cd "$out" && ls -d v* | sed 's/^v//') > "$out/_headers"
+echo "== dist/public: $(find "$out" -type f | wc -l | tr -d ' ') files, versions $(cd "$out" && ls -d v* | tr '\n' ' ')"
