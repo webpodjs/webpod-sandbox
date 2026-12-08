@@ -61,7 +61,7 @@ The repository deploys itself on Cloudflare (Workers & Pages, the Worker, Settin
 
 | Setting | Value |
 |---|---|
-| Build command | `npm run build` (`build.sh`: every version in `versions`, from npm) |
+| Build command | `npm run build` (`build.sh`: every version in `versions`, from its webpodjs/webpod release) |
 | Deploy command | `npm run deploy` (`deploy.sh`: `check-versions.mjs`, then `wrangler deploy`) |
 | Root directory | `/` |
 | Build variables | `CLOUDFLARE_ENV=production` (webpodsandbox.top's; not for a deploy of your own) |
@@ -71,22 +71,25 @@ The Deploy to Cloudflare button takes the same commands from `package.json`.
 
 ## Deploy a version
 
-Once the version's `@webpodjs/sdk` is on npm: add it to `versions` and push to `main`; Workers Builds rebuilds the
-site (every version listed, from npm) and deploys it. A deploy replaces the whole set of static assets, so every
-version stays listed: `deploy.sh` refuses a `versions` that lacks a published version (`check-versions.mjs`: every
-SDK version on npm from the oldest one listed on), which the site would otherwise stop serving.
+Once the version's release is out (webpodjs/webpod's `v<version>`, whose `webpodjs-sdk-<version>.tgz` `build.sh`
+takes, checked against the release's `SHA256SUMS`): add it to `versions` and push to `main`; Workers Builds rebuilds
+the site (every version listed, from its release) and deploys it. This comes before the SDK is on npm (webpod's
+`docs/contributing/release.md`). A deploy replaces the whole set of static assets, so every version stays listed:
+`deploy.sh` refuses a `versions` that lacks a published version (`check-versions.mjs`: every SDK version on npm from
+the oldest one listed on), which the site would otherwise stop serving.
 
-By hand, and before the SDK is on npm (a release is deployed before it is published, webpod's `docs/release.md`):
+By hand (a local check, or an SDK built from webpodjs/webpod's `packages/sdk` that is not released):
 
 ```sh
 npm install
 npx wrangler login # or CLOUDFLARE_API_TOKEN
-sh build.sh 0.3.3 <webpod>/packages/sdk/dist   # every listed version from npm, and 0.3.3 from that dist
+sh build.sh 0.3.3 <webpod>/packages/sdk/dist   # every listed version from its release, and 0.3.3 from that dist
 CLOUDFLARE_ENV=production sh deploy.sh          # wrangler deploy; then adds 0.3.3 to versions: commit it
 ```
 
 The SDK build must be that version (webpod's `scripts/release/version.mjs` sets `VERSION`); `build.sh` warns
-otherwise. Without a dist, `build.sh <version>` takes the version from npm.
+otherwise. Without a dist, `build.sh <version>` takes the version from its release (npm when the release has no
+tarball).
 
 Up to 0.1.2 the files lived in the R2 bucket `webpod-sandbox`. Nothing reads it any more: delete
 it after the first deploy of this layout.
