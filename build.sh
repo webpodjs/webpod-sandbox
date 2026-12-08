@@ -1,9 +1,10 @@
 #!/bin/sh
 # Builds dist/public, the static assets of *.webpodsandbox.top: for every SDK version in versions,
 # v<version>/ with preview-relay.html, preview-relay.js and preview-serviceworker.js (from that
-# version's @webpodjs/sdk on npm) and webpod-preview.json; and _headers (headers.mjs). With <version>,
-# also that version: from <@webpodjs/sdk dist> when given (an SDK not on npm yet: a release candidate's,
-# or one built from webpodjs/webpod's packages/sdk), from npm otherwise. deploy.sh adds it to versions once
+# version's @webpodjs/sdk: its tarball in webpodjs/webpod's release, else npm) and webpod-preview.json; and
+# _headers (headers.mjs). A version is served once it is released, before it is on npm. With <version>, also that
+# version: from <@webpodjs/sdk dist> when given (one built from webpodjs/webpod's packages/sdk), from its release
+# otherwise. deploy.sh adds it to versions once
 # it is deployed (dist/new-version).
 # Usage: build.sh [<version> [<@webpodjs/sdk dist>]]   (npm run build: the versions listed)
 #   <@webpodjs/sdk dist>: webpod's packages/sdk/dist (npm run build, after scripts/release/version.mjs for a
@@ -29,15 +30,25 @@ put() { # put <version> <directory with the SDK's files>
 }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-from_npm() { # from_npm <version>: the directory of that @webpodjs/sdk's dist
+from_release() { # from_release <version>: the directory of that @webpodjs/sdk's dist, from webpodjs/webpod's release v<version>
+  # (its webpodjs-sdk-<version>.tgz, checked against the release's SHA256SUMS): a version is served once it is
+  # released, before it is on npm (docs/contributing/release.md). npm when the release has no tarball.
   mkdir "$tmp/$1"
-  (cd "$tmp/$1" && npm pack --silent "@webpodjs/sdk@$1" > /dev/null && tar -xzf "webpodjs-sdk-$1.tgz")
+  base=https://github.com/webpodjs/webpod/releases/download/v$1
+  if (cd "$tmp/$1" && curl -fsSL --retry 3 "$base/SHA256SUMS" -o SHA256SUMS && curl -fsSL --retry 3 "$base/webpodjs-sdk-$1.tgz" -o "webpodjs-sdk-$1.tgz" \
+    && grep " webpodjs-sdk-$1.tgz\$" SHA256SUMS > .sum && { shasum -a 256 -c .sum 2> /dev/null || sha256sum -c .sum; } > /dev/null) 2> /dev/null; then
+    (cd "$tmp/$1" && tar -xzf "webpodjs-sdk-$1.tgz")
+  else
+    echo "== @webpodjs/sdk@$1 from npm (no checked tarball in its release)" >&2
+    rm -rf "$tmp/$1" && mkdir "$tmp/$1"
+    (cd "$tmp/$1" && npm pack --silent "@webpodjs/sdk@$1" > /dev/null && tar -xzf "webpodjs-sdk-$1.tgz")
+  fi
   echo "$tmp/$1/package/dist"
 }
 for v in $(grep -v '^#' "$here/versions"); do
   is_version "$v" || { echo "versions: not a version: $v" >&2; exit 1; }
   [ "$v" = "$new" ] && continue
-  put "$v" "$(from_npm "$v")"
+  put "$v" "$(from_release "$v")"
 done
 if [ -n "$new" ]; then
   is_version "$new" || { echo "not a version: $new" >&2; exit 1; }
@@ -46,7 +57,7 @@ if [ -n "$new" ]; then
     # (dist/version.js; before 0.1.4 dist/index.js)
     grep -qs "VERSION = \"$new\"" "$dist/version.js" "$dist/index.js" || echo "warning: $dist/version.js is not VERSION $new" >&2
   else
-    dist=$(from_npm "$new")
+    dist=$(from_release "$new")
   fi
   put "$new" "$dist"
   echo "$new" > "$here/dist/new-version"
