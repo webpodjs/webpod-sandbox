@@ -28,3 +28,9 @@ routes = [{ pattern = "*.webpodsandbox.top/*", zone_name = "webpodsandbox.top" }
 
 [env.production.vars]
 DOMAIN = "webpodsandbox.top"
+
+# Workers Builds' previews of pull requests (npx wrangler preview, the non-production branch deploy command): served
+# on workers.dev, which has no one-label names for previews; the production domain only names them in the Worker's
+# answers.
+[previews.vars]
+DOMAIN = "webpodsandbox.top"
