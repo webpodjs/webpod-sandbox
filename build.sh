@@ -9,6 +9,8 @@
 # Usage: build.sh [<version> [<@webpodjs/sdk dist>]]   (npm run build: the versions listed)
 #   <@webpodjs/sdk dist>: webpod's packages/sdk/dist (npm run build, after scripts/release/version.mjs for a
 #   release), or package/dist of a release's webpodjs-sdk-<version>.tgz.
+# A listed version that is not released yet (no release, not on npm) fails the build, after waiting WEBPOD_RELEASE_WAIT
+# seconds for its release (default 0; CI waits, so that a pull request opened at the release goes green once it is out).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 new=${1:-}
@@ -45,9 +47,19 @@ from_release() { # from_release <version>: the directory of that @webpodjs/sdk's
   fi
   echo "$tmp/$1/package/dist"
 }
+released() { # released <version>: waits for (WEBPOD_RELEASE_WAIT), or fails without, its release (or the SDK on npm)
+  deadline=$(($(date +%s) + ${WEBPOD_RELEASE_WAIT:-0}))
+  until curl -fsSL -o /dev/null "https://github.com/webpodjs/webpod/releases/download/v$1/SHA256SUMS" 2> /dev/null ||
+    npm view "@webpodjs/sdk@$1" version 2> /dev/null | grep -q .; do
+    [ "$(date +%s)" -lt "$deadline" ] || { echo "v$1: not released (no webpodjs/webpod release v$1, not on npm): a version is listed once its release is out (README \"Deploy a version\")" >&2; exit 1; }
+    echo "== v$1: waiting for its release" >&2
+    sleep 60
+  done
+}
 for v in $(grep -v '^#' "$here/versions"); do
   is_version "$v" || { echo "versions: not a version: $v" >&2; exit 1; }
   [ "$v" = "$new" ] && continue
+  released "$v"
   put "$v" "$(from_release "$v")"
 done
 if [ -n "$new" ]; then
