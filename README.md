@@ -78,6 +78,11 @@ the site (every version listed, from its release) and deploys it. This comes bef
 `deploy.sh` refuses a `versions` that lacks a published version (`check-versions.mjs`: every SDK version on npm from
 the oldest one listed on), which the site would otherwise stop serving.
 
+`build.sh` fails when a listed version is not released: webpodjs/webpod has no release `v<version>` and npm doesn't
+have that SDK. The pull request's CI build waits up to 45 minutes for the release (`WEBPOD_RELEASE_WAIT`, in seconds),
+so a pull request opened at the tag goes green once the release is out. Workers Builds' check does not wait: if it ran
+before the release was out, push again to rerun it. CI also runs `check-versions.mjs` on the list.
+
 By hand (a local check, or an SDK built from webpodjs/webpod's `packages/sdk` that is not released):
 
 ```sh

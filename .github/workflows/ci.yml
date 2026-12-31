@@ -10,6 +10,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # (the build waits up to 45 minutes for a listed version's release)
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +19,11 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      # The site as Workers Builds builds it (every listed version from its release), and the Worker's bundle.
+      # The list as deploy.sh checks it: every SDK version on npm from the oldest one listed on.
+      - run: node check-versions.mjs versions
+      # The site as Workers Builds builds it (every listed version from its release), and the Worker's bundle. A
+      # version's pull request may come before its release is out (README "Deploy a version"): the build waits for it.
       - run: npm run build
+        env:
+          WEBPOD_RELEASE_WAIT: 2700
       - run: npx wrangler deploy --dry-run --env production
